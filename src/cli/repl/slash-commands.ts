@@ -4,6 +4,7 @@ import type { SessionContext } from '../context'
 import { listModels, DEFAULT_MODEL_ID, getApiKeyForModel } from '../../core/agent/llm'
 import { getMcpManager } from '../../core/mcp/manager'
 import { c } from '../render/colors'
+import { selectOption } from '../render/select'
 import { printStderrLine, writeStderr } from '../util/out'
 import { shutdownMcp } from '../util/cleanup'
 import { setVerbose } from '../util/logger'
@@ -19,7 +20,11 @@ export interface SlashContext {
   lastFailedTurn: { text: string; attachments?: import('@shared/types').FileAttachment[] } | null
 }
 
-export type SlashHandler = (args: string[], sctx: SlashContext) => Promise<SlashResult>
+export type SlashHandler = (
+  args: string[],
+  sctx: SlashContext,
+  read?: () => Promise<string>
+) => Promise<SlashResult>
 
 interface SlashCommand {
   name: string
@@ -85,11 +90,38 @@ const COMMANDS: SlashCommand[] = [
   },
   {
     name: '/mode',
-    description: '切换 plan/act 模式，如 /mode plan',
-    run: async (args, sctx) => {
-      const mode = args[0] as 'plan' | 'act' | undefined
-      if (mode !== 'plan' && mode !== 'act') {
-        printStderrLine(c.err('用法: /mode plan|act'))
+    description: '切换 plan/act 模式（无参数时弹出选择菜单）',
+    run: async (args, sctx, read) => {
+      const currentLabel = `${sctx.ctx.mode} 模式`
+      let mode: 'plan' | 'act' | undefined
+      if (args.length > 0) {
+        mode = args[0] as 'plan' | 'act'
+        if (mode !== 'plan' && mode !== 'act') {
+          printStderrLine(c.err('用法: /mode plan|act（或直接 /mode 选择）'))
+          return { kind: 'handled' }
+        }
+      } else {
+        if (!read) {
+          printStderrLine(c.err('当前环境不支持交互选择，请用 /mode plan|act'))
+          return { kind: 'handled' }
+        }
+        const idx = await selectOption(
+          '选择模式',
+          [
+            { label: 'plan', hint: '只读探索，产出可审阅的计划后停止' },
+            { label: 'act', hint: '正常执行，可读写与运行命令' }
+          ],
+          read,
+          currentLabel
+        )
+        if (idx === null) {
+          printStderrLine(c.dim('已取消。'))
+          return { kind: 'handled' }
+        }
+        mode = idx === 0 ? 'plan' : 'act'
+      }
+      if (mode === sctx.ctx.mode) {
+        printStderrLine(c.dim(`当前已是 ${mode} 模式`))
         return { kind: 'handled' }
       }
       sctx.ctx.mode = mode
@@ -230,14 +262,15 @@ const COMMANDS: SlashCommand[] = [
 
 export function dispatchSlash(
   input: string,
-  sctx: SlashContext
+  sctx: SlashContext,
+  read?: () => Promise<string>
 ): Promise<SlashResult> | null {
   const parts = input.trim().split(/\s+/)
   const name = parts[0]!.toLowerCase()
   const args = parts.slice(1)
   const cmd = COMMANDS.find(c => c.name === name || c.aliases?.includes(name))
   if (!cmd) return null
-  return cmd.run(args, sctx)
+  return cmd.run(args, sctx, read)
 }
 
 export const slashCommandList = COMMANDS

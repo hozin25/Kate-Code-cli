@@ -42,6 +42,21 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
   }
   process.on('SIGINT', onSigint)
 
+  // Reads one line from the main REPL interface for an interactive slash
+  // command (e.g. /mode's menu). Must pull through the SAME async iterator
+  // the for-await loop uses: rl's [Symbol.asyncIterator] is backed by an
+  // internal 'line' listener (EventEmitter.on), so a separate once('line')
+  // would race it and the answer would also land in the iterator's buffer,
+  // re-entering the loop as a stray command.
+  const lineIterator = rl[Symbol.asyncIterator]()
+  const readSlashInput = async (): Promise<string> => {
+    rl.setPrompt(c.dim('› '))
+    rl.prompt()
+    const r = await lineIterator.next()
+    rl.setPrompt(PROMPT)
+    return r.done ? '' : r.value
+  }
+
   const sendTurn = async (text: string): Promise<void> => {
     const attachments = ctx.attachments.length > 0 ? [...ctx.attachments] : undefined
     // One-shot attachments: consumed by this turn, then cleared.
@@ -94,19 +109,26 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
     idleSigints = 0
 
     if (input.startsWith('/')) {
-      const result = await dispatchSlash(input, sctx)
-      if (result === null) {
-        printStderrLine(c.err(`未知命令: ${input}（/help 查看可用命令）`))
+      // Pause the main rl so interactive slash commands (e.g. /mode's menu)
+      // can own stdin via their own readline interface without the main rl
+      // also capturing the typed input as a follow-up command.
+      rl.pause()
+      try {
+        const result = dispatchSlash(input, sctx, readSlashInput)
+        if (result === null) {
+          printStderrLine(c.err(`未知命令: ${input}（/help 查看可用命令）`))
+          continue
+        }
+        const res = await result
+        if (res.kind === 'exit') break
+        if (res.kind === 'retry') {
+          await retry()
+          continue
+        }
+      } finally {
+        rl.resume()
         rl.prompt()
-        continue
       }
-      const res = await result
-      if (res.kind === 'exit') break
-      if (res.kind === 'retry') {
-        await retry()
-        continue
-      }
-      rl.prompt()
       continue
     }
 
