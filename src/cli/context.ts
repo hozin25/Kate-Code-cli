@@ -1,0 +1,113 @@
+import type { StructuredTool } from '@langchain/core/tools'
+import type {
+  AgentMode,
+  ChatMessage,
+  Conversation,
+  FileAttachment,
+  TodoItem
+} from '@shared/types'
+import { createConversationStore, type ConversationStore } from '../core/conversations/store'
+import { getMcpManager } from '../core/mcp/manager'
+import { createMcpConfigStore, type McpConfigStore } from '../core/mcp/config-store'
+import { getMemoryStore, type MemoryStore } from '../core/agent/memory'
+import { getRoleStore, type RoleConfigStore } from '../core/agent/roles'
+import { getSkillStore, type SkillConfigStore } from '../core/agent/skills'
+import type { ConfirmManager } from '../core/agent/confirm'
+
+export interface SessionOptions {
+  configDir: string
+  workspace: string
+  modelId?: string
+  mode?: AgentMode
+  attachments?: FileAttachment[]
+  noMcp?: boolean
+}
+
+// One SessionContext per process. Holds every store + the MCP manager, the
+// user's runtime choices (workspace/model/mode), and the live conversation
+// state (history + todos). REPL slash commands and `kate <subcommand>` both
+// resolve stores from here, so they always agree.
+export interface SessionContext {
+  readonly configDir: string
+  workspace: string
+  modelId: string
+  mode: AgentMode
+  attachments: FileAttachment[]
+  verbose: boolean
+  markdown: boolean
+  history: ChatMessage[]
+  todos: TodoItem[]
+  // The current in-flight run, if any. The renderer reads currentRun.manager
+  // to resolve confirm-request events; repl reads currentRun.controller to
+  // abort on Ctrl+C.
+  currentRun: { controller: AbortController; manager: ConfirmManager } | null
+
+  readonly conversationStore: ConversationStore
+  readonly mcpConfigStore: McpConfigStore
+  readonly memoryStore: MemoryStore
+  readonly roleStore: RoleConfigStore
+  readonly skillStore: SkillConfigStore
+
+  // Active conversation id, so saveConversation updates in place instead of
+  // creating a new file each turn. Undefined until the first turn lands.
+  conversationId?: string
+
+  mcpTools(): StructuredTool[]
+}
+
+export async function createContext(opts: SessionOptions): Promise<SessionContext> {
+  const conversationStore = createConversationStore(opts.configDir)
+  const mcpConfigStore = createMcpConfigStore(opts.configDir)
+  const memoryStore = getMemoryStore(opts.configDir)
+  const roleStore = getRoleStore(opts.configDir)
+  const skillStore = getSkillStore(opts.configDir)
+
+  if (!opts.noMcp) {
+    const configs = await mcpConfigStore.list()
+    await getMcpManager().initialize(configs)
+  }
+
+  const ctx: SessionContext = {
+    configDir: opts.configDir,
+    workspace: opts.workspace,
+    modelId: opts.modelId ?? 'glm-5.2',
+    mode: opts.mode ?? 'act',
+    attachments: opts.attachments ?? [],
+    verbose: false,
+    markdown: false,
+    history: [],
+    todos: [],
+    currentRun: null,
+    conversationStore,
+    mcpConfigStore,
+    memoryStore,
+    roleStore,
+    skillStore,
+    mcpTools: () => getMcpManager().getTools()
+  }
+
+  await conversationStore.setLastWorkspace(opts.workspace)
+  return ctx
+}
+
+// Build a Conversation snapshot for persistence. Called at end of each turn.
+export function snapshotConversation(ctx: SessionContext): Conversation {
+  const now = Date.now()
+  return {
+    id: ctx.conversationId ?? crypto.randomUUID(),
+    title: deriveTitle(ctx),
+    workspace: ctx.workspace,
+    createdAt: ctx.history[0]?.createdAt ?? now,
+    updatedAt: now,
+    messages: ctx.history,
+    todos: ctx.todos
+  }
+}
+
+function deriveTitle(ctx: SessionContext): string {
+  const firstUser = ctx.history.find(m => m.role === 'user')
+  if (firstUser) {
+    return firstUser.content.slice(0, 60).replace(/\s+/g, ' ').trim()
+  }
+  return '新对话'
+}

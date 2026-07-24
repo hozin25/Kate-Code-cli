@@ -1,0 +1,40 @@
+{
+  "name": "kate-code-cli",
+  "version": "0.1.0",
+  "description": "CLI version of the LangChain code agent — interactive REPL",
+  "author": "hozin25",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "kate": "bin/kate.ts"
+  },
+  "scripts": {
+    "kate": "tsx bin/kate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@langchain/anthropic": "^1.5.1",
+    "@langchain/core": "^1.2.2",
+    "@langchain/langgraph": "^1.4.7",
+    "@langchain/openai": "^1.5.5",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "commander": "^12.1.0",
+    "dotenv": "^17.4.2",
+    "picocolors": "^1.1.1",
+    "trash": "^10.1.1",
+    "turndown": "^7.2.4",
+    "undici": "^8.7.0",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.1",
+    "@types/turndown": "^5.0.6",
+    "prettier": "^3.9.5",
+    "tsx": "^4.19.2",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  }
+}
