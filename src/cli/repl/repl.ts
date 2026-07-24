@@ -6,9 +6,49 @@ import { shutdownMcp } from '../util/cleanup'
 import { dispatchSlash, type SlashContext } from './slash-commands'
 import { printBanner } from './banner'
 import { printStderrLine } from '../util/out'
-import { c } from '../render/colors'
+import { c, poorUnicode } from '../render/colors'
+import picocolors from 'picocolors'
 
-const PROMPT = c.dim('❯ ')
+// Claude-Code-style bordered input prompt. The top border is emitted as the
+// readline prompt so the cursor lands inside the box; the bottom border +
+// model·mode footer is drawn after the user submits, closing the box.
+//
+// readline can't grow the box when input wraps, so the box is fixed-height —
+// the right border is intentionally not drawn inline (it would misalign on
+// wrap). Falls back to ASCII on legacy Windows consoles (poorUnicode).
+
+const TOP_L = poorUnicode ? '+' : '╭'
+const TOP_R = poorUnicode ? '+' : '╮'
+const BOT_L = poorUnicode ? '+' : '╰'
+const BOT_R = poorUnicode ? '+' : '╯'
+const H = poorUnicode ? '-' : '─'
+const V = poorUnicode ? '|' : '│'
+
+function termWidth(): number {
+  return Math.max(20, process.stdout.columns || 80)
+}
+
+// Build the readline prompt: model·mode header + top border + left border + ❯.
+// Everything is "before the cursor" so readline redraws it on every prompt
+// (including the fresh empty box at startup). The bottom border is drawn
+// separately on submit — readline can't render content below the cursor.
+function buildPrompt(ctx: SessionContext): string {
+  const w = termWidth()
+  const top = `${TOP_L}${H.repeat(w - 2)}${TOP_R}`
+  const header = `  ${picocolors.bold(c.accent(`${ctx.modelId} · ${ctx.mode}`))}`
+  return `${header}\n${c.dim(top)}\n${c.dim(V)} ❯ `
+}
+
+// Close the bordered box after the user submits input.
+function drawPromptFooter(ctx: SessionContext): void {
+  const w = termWidth()
+  const bottom = `${BOT_L}${H.repeat(w - 2)}${BOT_R}`
+  printStderrLine(c.dim(bottom))
+}
+
+function refreshPrompt(rl: { setPrompt: (p: string) => void }, ctx: SessionContext): void {
+  rl.setPrompt(buildPrompt(ctx))
+}
 
 export async function startRepl(ctx: SessionContext): Promise<void> {
   printBanner(ctx)
@@ -17,9 +57,10 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
   const rl = readline.createInterface({
     input: stdin,
     output: stdout,
-    prompt: PROMPT,
+    prompt: buildPrompt(ctx),
     terminal: isTTY
   })
+  const refresh = (): void => refreshPrompt(rl, ctx)
 
   let isRunning = false
   const sctx: SlashContext = { ctx, lastFailedTurn: null }
@@ -38,6 +79,7 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
       return
     }
     printStderrLine(c.dim('\n（再按一次 Ctrl+C 退出，或输入 /exit）'))
+    refresh()
     rl.prompt()
   }
   process.on('SIGINT', onSigint)
@@ -53,7 +95,7 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
     rl.setPrompt(c.dim('› '))
     rl.prompt()
     const r = await lineIterator.next()
-    rl.setPrompt(PROMPT)
+    refresh()
     return r.done ? '' : r.value
   }
 
@@ -78,6 +120,7 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
     } finally {
       isRunning = false
       rl.resume()
+      refresh()
       rl.prompt()
     }
   }
@@ -85,6 +128,7 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
   const retry = async (): Promise<void> => {
     if (!sctx.lastFailedTurn) {
       printStderrLine(c.dim('没有可重试的上一轮。'))
+      refresh()
       rl.prompt()
       return
     }
@@ -97,16 +141,21 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
     await sendTurn(text)
   }
 
+  refresh()
   rl.prompt()
 
   for await (const line of rl) {
     const input = line.trim()
     if (input === '') {
       idleSigints = 0
+      refresh()
       rl.prompt()
       continue
     }
     idleSigints = 0
+
+    // Close the bordered box + emit model·mode footer before acting on input.
+    drawPromptFooter(ctx)
 
     if (input.startsWith('/')) {
       // Pause the main rl so interactive slash commands (e.g. /mode's menu)
@@ -127,6 +176,7 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
         }
       } finally {
         rl.resume()
+        refresh()
         rl.prompt()
       }
       continue

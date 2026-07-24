@@ -12,6 +12,7 @@ import { createMcpConfigStore, type McpConfigStore } from '../core/mcp/config-st
 import { getMemoryStore, type MemoryStore } from '../core/agent/memory'
 import { getRoleStore, type RoleConfigStore } from '../core/agent/roles'
 import { getSkillStore, type SkillConfigStore } from '../core/agent/skills'
+import { DEFAULT_MODEL_ID, listModels } from '../core/agent/llm'
 import type { ConfirmManager } from '../core/agent/confirm'
 
 export interface SessionOptions {
@@ -67,11 +68,22 @@ export async function createContext(opts: SessionOptions): Promise<SessionContex
     await getMcpManager().initialize(configs)
   }
 
+  // Resolve model/mode: explicit CLI flag > last-used (persisted) > defaults.
+  // `undefined` opts means "no flag passed" — fall through to the remembered
+  // value so the REPL starts in the same model/mode the user left it in.
+  const rememberedModel = opts.modelId === undefined ? await conversationStore.getLastModel() : null
+  const rememberedMode = opts.mode === undefined ? await conversationStore.getLastMode() : null
+  // Drop a remembered model that no longer exists in the registry (e.g. a
+  // model removed in an update) — fall back to the default rather than 401.
+  const modelId =
+    opts.modelId ?? (rememberedModel && listModels().some(m => m.id === rememberedModel) ? rememberedModel : DEFAULT_MODEL_ID)
+  const mode = opts.mode ?? rememberedMode ?? 'act'
+
   const ctx: SessionContext = {
     configDir: opts.configDir,
     workspace: opts.workspace,
-    modelId: opts.modelId ?? 'glm-5.2',
-    mode: opts.mode ?? 'act',
+    modelId,
+    mode,
     attachments: opts.attachments ?? [],
     verbose: false,
     markdown: false,
@@ -87,6 +99,8 @@ export async function createContext(opts: SessionOptions): Promise<SessionContex
   }
 
   await conversationStore.setLastWorkspace(opts.workspace)
+  await conversationStore.setLastModel(ctx.modelId)
+  await conversationStore.setLastMode(ctx.mode)
   return ctx
 }
 

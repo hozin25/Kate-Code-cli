@@ -99,6 +99,7 @@ const COMMANDS: SlashCommand[] = [
           return { kind: 'handled' }
         }
         sctx.ctx.modelId = id
+        await sctx.ctx.conversationStore.setLastModel(id)
         printStderrLine(c.dim(`已切换到 ${id}`))
         return { kind: 'handled' }
       }
@@ -112,6 +113,7 @@ const COMMANDS: SlashCommand[] = [
         return { kind: 'handled' }
       }
       sctx.ctx.modelId = id
+      await sctx.ctx.conversationStore.setLastModel(id)
       printStderrLine(c.dim(`已切换到 ${id}`))
       return { kind: 'handled' }
     }
@@ -153,6 +155,7 @@ const COMMANDS: SlashCommand[] = [
         return { kind: 'handled' }
       }
       sctx.ctx.mode = mode
+      await sctx.ctx.conversationStore.setLastMode(mode)
       printStderrLine(c.dim(`已切换到 ${mode} 模式`))
       return { kind: 'handled' }
     }

@@ -31,8 +31,8 @@ export async function main(argv: string[]): Promise<void> {
     .description('LangChain code agent — interactive REPL')
     .allowUnknownOption(false)
     .option('-w, --workspace <path>', 'workspace directory (default: cwd)')
-    .option('-m, --model <id>', 'model id (default: glm-5.2)')
-    .option('--mode <plan|act>', 'start mode', 'act')
+    .option('-m, --model <id>', 'model id (default: last used or glm-5.2)')
+    .option('--mode <plan|act>', 'start mode (default: last used or act)')
     .option('-a, --attach <path...>', 'files to attach to the first message')
     .option('--env <path>', 'path to .env (default: cwd/.env or ~/.kate/.env)')
     .option('--no-mcp', 'skip MCP server initialization')
@@ -53,7 +53,7 @@ async function runRepl(opts: ReplOptions): Promise<void> {
     configDir,
     workspace: resolve(opts.workspace ?? process.cwd()),
     modelId: opts.model,
-    mode: opts.mode === 'plan' ? 'plan' : 'act',
+    mode: opts.mode === 'plan' ? 'plan' : opts.mode === 'act' ? 'act' : undefined,
     attachments: opts.attach?.map(p => ({ name: p.split(/[\\/]/).pop() ?? p, path: resolve(p) })),
     noMcp: opts.noMcp ?? false
   })

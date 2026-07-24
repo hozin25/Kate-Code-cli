@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Conversation, ConversationMeta } from '@shared/types'
+import type { AgentMode, Conversation, ConversationMeta } from '@shared/types'
 
 const INDEX_FILE = 'index.json'
 const CONFIG_FILE = 'config.json'
@@ -17,6 +17,8 @@ interface IndexFile {
 
 interface ConfigFile {
   lastWorkspace?: string | null
+  lastModel?: string | null
+  lastMode?: AgentMode | null
 }
 
 export interface ConversationStore {
@@ -26,6 +28,10 @@ export interface ConversationStore {
   deleteConversation(id: string): Promise<{ ok: boolean }>
   getLastWorkspace(): Promise<string | null>
   setLastWorkspace(path: string): Promise<{ ok: boolean }>
+  getLastModel(): Promise<string | null>
+  setLastModel(modelId: string): Promise<{ ok: boolean }>
+  getLastMode(): Promise<AgentMode | null>
+  setLastMode(mode: AgentMode): Promise<{ ok: boolean }>
 }
 
 export function createConversationStore(userDataDir: string): ConversationStore {
@@ -133,7 +139,31 @@ export function createConversationStore(userDataDir: string): ConversationStore 
     },
 
     async setLastWorkspace(path): Promise<{ ok: boolean }> {
-      await writeConfig({ lastWorkspace: path })
+      const cfg = await readConfig()
+      await writeConfig({ ...cfg, lastWorkspace: path })
+      return { ok: true }
+    },
+
+    async getLastModel(): Promise<string | null> {
+      const cfg = await readConfig()
+      return cfg.lastModel ?? null
+    },
+
+    async setLastModel(modelId): Promise<{ ok: boolean }> {
+      const cfg = await readConfig()
+      await writeConfig({ ...cfg, lastModel: modelId })
+      return { ok: true }
+    },
+
+    async getLastMode(): Promise<AgentMode | null> {
+      const cfg = await readConfig()
+      const m = cfg.lastMode
+      return m === 'plan' || m === 'act' ? m : null
+    },
+
+    async setLastMode(mode): Promise<{ ok: boolean }> {
+      const cfg = await readConfig()
+      await writeConfig({ ...cfg, lastMode: mode })
       return { ok: true }
     }
   }

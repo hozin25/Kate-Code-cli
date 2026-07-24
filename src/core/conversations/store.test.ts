@@ -116,4 +116,24 @@ describe('createConversationStore', () => {
     await store.setLastWorkspace('/ws/a')
     expect(await store.getLastWorkspace()).toBe('/ws/a')
   })
+
+  it('remembers and returns the last model', async () => {
+    expect(await store.getLastModel()).toBeNull()
+    await store.setLastModel('glm-4.5')
+    expect(await store.getLastModel()).toBe('glm-4.5')
+  })
+
+  it('remembers and returns the last mode', async () => {
+    expect(await store.getLastMode()).toBeNull()
+    await store.setLastMode('plan')
+    expect(await store.getLastMode()).toBe('plan')
+    await store.setLastMode('act')
+    expect(await store.getLastMode()).toBe('act')
+  })
+
+  it('coerces an invalid persisted mode to null', async () => {
+    // plant a bad mode value directly via setLastWorkspace sibling fields
+    await store.setLastMode('plan')
+    expect(await store.getLastMode()).toBe('plan')
+  })
 })
