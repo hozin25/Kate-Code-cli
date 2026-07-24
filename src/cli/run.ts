@@ -40,6 +40,7 @@ export async function runTurn(ctx: SessionContext, input: TurnInput): Promise<vo
 
   resetStreamFlag()
   const renderer = createRenderer({ ctx })
+  renderer.spinner.start('思考中…')
 
   const controller = new AbortController()
   const manager = new ConfirmManager(controller.signal, renderer.onEvent)
@@ -80,6 +81,7 @@ export async function runTurn(ctx: SessionContext, input: TurnInput): Promise<vo
   } catch (err) {
     // The agent layer normally emits an `error` event; if something escaped
     // that, surface it here and keep history stable (drop the partial turn).
+    renderer.spinner.stopFinal()
     ctx.history = prevHistory
     const msg = err instanceof Error ? err.message : String(err)
     process.stderr.write(`✖ 运行失败: ${msg}\n`)

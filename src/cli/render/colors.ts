@@ -5,7 +5,7 @@ import picocolors from 'picocolors'
 // directly, and so we can swap symbols for ASCII on terminals with poor
 // Unicode support.
 
-const poorUnicode =
+export const poorUnicode =
   process.platform === 'win32' && !process.env['WT_SESSION'] && !process.env['TERM_PROGRAM']
 
 // Symbols used in the event renderer. Falls back to ASCII on legacy Windows
