@@ -67,24 +67,52 @@ const COMMANDS: SlashCommand[] = [
   },
   {
     name: '/model',
-    description: '查看或切换模型，如 /model glm-4.5',
-    run: async (args, sctx) => {
+    description: '查看或切换模型，如 /model glm-4.5（无参数弹出选择菜单）',
+    run: async (args, sctx, read) => {
       if (args.length === 0) {
+        const models = listModels()
         const current = sctx.ctx.modelId
-        for (const m of listModels()) {
-          const mark = m.id === current ? c.ok('← 当前') : ''
-          const key = getApiKeyForModel(m.id) ? '' : c.warn(' (key 缺失)')
-          printStderrLine(`  ${c.tool(m.id.padEnd(18))} ${m.name}${key} ${mark}`)
+        if (!read) {
+          for (const m of models) {
+            const mark = m.id === current ? c.ok('← 当前') : ''
+            const key = getApiKeyForModel(m.id) ? '' : c.warn(' (key 缺失)')
+            printStderrLine(`  ${c.tool(m.id.padEnd(18))} ${m.name}${key} ${mark}`)
+          }
+          return { kind: 'handled' }
         }
-      } else {
-        const id = args[0]!
-        if (!listModels().some(m => m.id === id)) {
-          printStderrLine(c.err(`未知模型: ${id}`))
+        const idx = await selectOption(
+          '选择模型',
+          models.map(m => ({
+            label: m.id,
+            hint: `${m.name}${getApiKeyForModel(m.id) ? '' : ' (key 缺失)'}`
+          })),
+          read,
+          current
+        )
+        if (idx === null) {
+          printStderrLine(c.dim('已取消。'))
+          return { kind: 'handled' }
+        }
+        const id = models[idx]!.id
+        if (id === current) {
+          printStderrLine(c.dim(`当前已是 ${id}`))
           return { kind: 'handled' }
         }
         sctx.ctx.modelId = id
         printStderrLine(c.dim(`已切换到 ${id}`))
+        return { kind: 'handled' }
       }
+      const id = args[0]!
+      if (!listModels().some(m => m.id === id)) {
+        printStderrLine(c.err(`未知模型: ${id}`))
+        return { kind: 'handled' }
+      }
+      if (id === sctx.ctx.modelId) {
+        printStderrLine(c.dim(`当前已是 ${id}`))
+        return { kind: 'handled' }
+      }
+      sctx.ctx.modelId = id
+      printStderrLine(c.dim(`已切换到 ${id}`))
       return { kind: 'handled' }
     }
   },
