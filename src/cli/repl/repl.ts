@@ -46,8 +46,31 @@ function drawPromptFooter(ctx: SessionContext): void {
   printStderrLine(c.dim(bottom))
 }
 
+// Draw the bottom border on the line BELOW the input cursor, then move the
+// cursor back up to the input line so readline keeps writing the user's input
+// on the correct line. readline can't render content below the cursor itself,
+// so without this the box looks missing its bottom edge while typing. The
+// border sits on the line readline will scroll onto when input wraps, so a
+// long enough line will overwrite it — accepted trade-off (same limitation as
+// the deliberately-omitted right border).
+const INPUT_COL = 5 // 1-indexed: column right after "│ ❯ " (4 visible cols)
+
+function emitBottomBorder(): void {
+  const w = termWidth()
+  const bottom = `${BOT_L}${H.repeat(w - 2)}${BOT_R}`
+  process.stderr.write(`\n${c.dim(bottom)}\x1b[1A\x1b[${INPUT_COL}G`)
+}
+
 function refreshPrompt(rl: { setPrompt: (p: string) => void }, ctx: SessionContext): void {
   rl.setPrompt(buildPrompt(ctx))
+}
+
+// Redraw the full prompt (header + top border + input line) and pre-draw the
+// bottom border so the box reads as complete while the user is typing.
+function presentPrompt(rl: readline.Interface, ctx: SessionContext): void {
+  refreshPrompt(rl, ctx)
+  rl.prompt()
+  emitBottomBorder()
 }
 
 export async function startRepl(ctx: SessionContext): Promise<void> {
@@ -61,6 +84,7 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
     terminal: isTTY
   })
   const refresh = (): void => refreshPrompt(rl, ctx)
+  const present = (): void => presentPrompt(rl, ctx)
 
   let isRunning = false
   const sctx: SlashContext = { ctx, lastFailedTurn: null }
@@ -79,8 +103,7 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
       return
     }
     printStderrLine(c.dim('\n（再按一次 Ctrl+C 退出，或输入 /exit）'))
-    refresh()
-    rl.prompt()
+    present()
   }
   process.on('SIGINT', onSigint)
 
@@ -92,6 +115,8 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
   // re-entering the loop as a stray command.
   const lineIterator = rl[Symbol.asyncIterator]()
   const readSlashInput = async (): Promise<string> => {
+    // Clear the pre-drawn bottom border so the › prompt sits flush.
+    process.stderr.write('\x1b[2K\r')
     rl.setPrompt(c.dim('› '))
     rl.prompt()
     const r = await lineIterator.next()
@@ -120,16 +145,14 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
     } finally {
       isRunning = false
       rl.resume()
-      refresh()
-      rl.prompt()
+      present()
     }
   }
 
   const retry = async (): Promise<void> => {
     if (!sctx.lastFailedTurn) {
       printStderrLine(c.dim('没有可重试的上一轮。'))
-      refresh()
-      rl.prompt()
+      present()
       return
     }
     // Drop the failed assistant turn so the retry doesn't append to it.
@@ -141,15 +164,13 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
     await sendTurn(text)
   }
 
-  refresh()
-  rl.prompt()
+  present()
 
   for await (const line of rl) {
     const input = line.trim()
     if (input === '') {
       idleSigints = 0
-      refresh()
-      rl.prompt()
+      present()
       continue
     }
     idleSigints = 0
@@ -176,8 +197,7 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
         }
       } finally {
         rl.resume()
-        refresh()
-        rl.prompt()
+        present()
       }
       continue
     }
