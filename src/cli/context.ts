@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises'
 import type { StructuredTool } from '@langchain/core/tools'
 import type {
   AgentMode,
@@ -28,6 +29,9 @@ export interface SessionOptions {
   mode?: AgentMode
   attachments?: FileAttachment[]
   noMcp?: boolean
+  // Where add() operations land in the REPL: 'global' (~/.kate, default) or
+  // 'project' (<workspace>/.kate). Reads always merge project over global.
+  writeTarget?: 'global' | 'project'
 }
 
 // One SessionContext per process. Holds every store + the MCP manager, the
@@ -65,15 +69,33 @@ export interface SessionContext {
 
 export async function createContext(opts: SessionOptions): Promise<SessionContext> {
   const projectDir = resolveProjectDir(opts.workspace)
+  // Bootstrap the project dir eagerly so <workspace>/.kate is visible on first
+  // launch — layered stores read it regardless of writeTarget, and an empty dir
+  // is harmless. Lazy creation (first write) would leave it invisible.
+  await mkdir(projectDir, { recursive: true })
+  const writeTarget = opts.writeTarget ?? 'global'
   const conversationStore = createConversationStore(opts.configDir)
   const memoryStore = getMemoryStore(opts.configDir)
-  // Project layer points at <workspace>/.kate (created lazily on first write);
-  // layered stores merge project over global for reads and write to project.
-  const roleStore = createLayeredRoleStore(getRoleStore(opts.configDir), getRoleStore(projectDir))
-  const skillStore = createLayeredSkillStore(getSkillStore(opts.configDir), getSkillStore(projectDir))
+  // Project layer points at <workspace>/.kate (created above); layered stores
+  // merge project over global for reads and write to the configured target.
+  const roleStore = createLayeredRoleStore(
+    getRoleStore(opts.configDir),
+    getRoleStore(projectDir),
+    opts.configDir,
+    projectDir,
+    writeTarget
+  )
+  const skillStore = createLayeredSkillStore(
+    getSkillStore(opts.configDir),
+    getSkillStore(projectDir),
+    opts.configDir,
+    projectDir,
+    writeTarget
+  )
   const mcpConfigStore = createLayeredMcpStore(
     createMcpConfigStore(opts.configDir),
-    createMcpConfigStore(projectDir)
+    createMcpConfigStore(projectDir),
+    writeTarget
   )
 
   if (!opts.noMcp) {

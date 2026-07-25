@@ -15,6 +15,7 @@ export interface ReplOptions {
   attach?: string[]
   env?: string
   noMcp?: boolean
+  local?: boolean
 }
 
 // Entry point invoked by bin/kate.ts. Steps mirror the desktop app's startup:
@@ -36,7 +37,7 @@ export async function main(argv: string[]): Promise<void> {
     .option('-a, --attach <path...>', 'files to attach to the first message')
     .option('--env <path>', 'path to .env (default: cwd/.env or ~/.kate/.env)')
     .option('--no-mcp', 'skip MCP server initialization')
-    .option('-L, --local', '子命令作用于项目级 .kate（workspace 本地，需置于子命令前）')
+    .option('-L, --local', 'REPL 写入与子命令均作用于项目级 .kate（workspace 本地）')
     .action(async (opts: ReplOptions) => {
       await runRepl(opts)
     })
@@ -56,7 +57,8 @@ async function runRepl(opts: ReplOptions): Promise<void> {
     modelId: opts.model,
     mode: opts.mode === 'plan' ? 'plan' : opts.mode === 'act' ? 'act' : undefined,
     attachments: opts.attach?.map(p => ({ name: p.split(/[\\/]/).pop() ?? p, path: resolve(p) })),
-    noMcp: opts.noMcp ?? false
+    noMcp: opts.noMcp ?? false,
+    writeTarget: opts.local ? 'project' : 'global'
   })
 
   await startRepl(ctx)

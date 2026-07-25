@@ -184,15 +184,18 @@ export async function startRepl(ctx: SessionContext): Promise<void> {
       // also capturing the typed input as a follow-up command.
       rl.pause()
       try {
-        const result = dispatchSlash(input, sctx, readSlashInput)
-        if (result === null) {
+        const res = await dispatchSlash(input, sctx, readSlashInput)
+        if (res === null) {
           printStderrLine(c.err(`未知命令: ${input}（/help 查看可用命令）`))
           continue
         }
-        const res = await result
         if (res.kind === 'exit') break
         if (res.kind === 'retry') {
           await retry()
+          continue
+        }
+        if (res.kind === 'inject' && res.text !== undefined) {
+          await sendTurn(res.text)
           continue
         }
       } finally {

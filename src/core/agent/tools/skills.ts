@@ -2,12 +2,13 @@ import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
 import { readFile } from 'node:fs/promises'
 import type { SkillConfig } from '../../shared/types'
+import { parseFrontmatter } from '../skills/frontmatter'
 
 // read_skill bypasses the workspace sandbox by design: skill .md files live at
-// user-curated absolute paths (registered in Settings), not agent-supplied ones.
-// The agent can only request skills by name from the registered list — it can
-// never pass an arbitrary path here — so the escape risk that resolveInWorkspace
-// guards against does not apply.
+// user-curated absolute paths (registered in Settings or scanned from .kate/),
+// not agent-supplied ones. The agent can only request skills by name from the
+// registered list — it can never pass an arbitrary path here — so the escape
+// risk that resolveInWorkspace guards against does not apply.
 
 export const makeListSkills = (skills: SkillConfig[]) =>
   tool(
@@ -34,7 +35,11 @@ export const makeReadSkill = (skills: SkillConfig[]) =>
           `Skill "${name}" not found or disabled. Available: ${available || '(none)'}`
         )
       }
-      return await readFile(skill.filePath, 'utf8')
+      // Strip any frontmatter block so the agent sees only the instruction body.
+      // For .md files without frontmatter, parseFrontmatter returns body=raw.
+      const raw = await readFile(skill.filePath, 'utf8')
+      const { parsed } = parseFrontmatter(raw)
+      return parsed ? parsed.body : raw
     },
     {
       name: 'read_skill',

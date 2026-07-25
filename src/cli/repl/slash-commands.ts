@@ -8,11 +8,16 @@ import { selectOption } from '../render/select'
 import { printStderrLine, writeStderr } from '../util/out'
 import { shutdownMcp } from '../util/cleanup'
 import { setVerbose } from '../util/logger'
+import { readFile } from 'node:fs/promises'
+import { resolveFileCommand, applyArguments } from '../../core/agent/skills/scanner'
+import { parseFrontmatter } from '../../core/agent/skills/frontmatter'
 
 export interface SlashResult {
   // 'exit' = leave the REPL entirely; 'handled' = command done, show prompt;
-  // 'retry' = re-run the last failed turn (returned by /retry only).
-  kind: 'exit' | 'handled' | 'retry'
+  // 'retry' = re-run the last failed turn (returned by /retry only);
+  // 'inject' = send res.text as a fresh user turn (file-backed /name trigger).
+  kind: 'exit' | 'handled' | 'retry' | 'inject'
+  text?: string
 }
 
 export interface SlashContext {
@@ -291,17 +296,27 @@ const COMMANDS: SlashCommand[] = [
   }
 ]
 
-export function dispatchSlash(
+export async function dispatchSlash(
   input: string,
   sctx: SlashContext,
   read?: () => Promise<string>
-): Promise<SlashResult> | null {
+): Promise<SlashResult | null> {
   const parts = input.trim().split(/\s+/)
-  const name = parts[0]!.toLowerCase()
+  const raw = parts[0]!.toLowerCase()
   const args = parts.slice(1)
-  const cmd = COMMANDS.find(c => c.name === name || c.aliases?.includes(name))
-  if (!cmd) return null
-  return cmd.run(args, sctx, read)
+  const cmd = COMMANDS.find(c => c.name === raw || c.aliases?.includes(raw))
+  if (cmd) return cmd.run(args, sctx, read)
+  // Fallback: file-backed skill or command from .kate/skills|commands/<key>.md.
+  // Reads the .md body, strips frontmatter, substitutes $ARGUMENTS/$1/$2..., and
+  // hands the result to the REPL as an injected user turn.
+  const key = raw.replace(/^\//, '')
+  if (!key) return null
+  const entry = await resolveFileCommand(key, [sctx.ctx.projectDir, sctx.ctx.configDir])
+  if (!entry) return null
+  const fileRaw = await readFile(entry.filePath, 'utf8')
+  const { parsed } = parseFrontmatter(fileRaw)
+  const body = parsed ? parsed.body : fileRaw
+  return { kind: 'inject', text: applyArguments(body, args) }
 }
 
 export const slashCommandList = COMMANDS
