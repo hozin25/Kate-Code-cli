@@ -8,8 +8,12 @@ export type MessageStatus = 'running' | 'done' | 'error'
 
 // Coarse operating mode threaded from the UI down to runAgent. 'plan' restricts
 // the agent to read-only tools and a planning prompt; the user must approve a
-// plan before any edits happen (approvePlan flips mode back to 'act').
-export type AgentMode = 'plan' | 'act'
+// plan before any edits happen (approvePlan flips mode back to 'act'). 'bypass'
+// behaves like 'act' (full tool set) but short-circuits every confirmation —
+// reachable ONLY via the --bypass-permissions launch flag, never persisted and
+// never switchable from /mode at runtime, so a prompt-injection can't talk the
+// session into a no-confirm state.
+export type AgentMode = 'plan' | 'act' | 'bypass'
 
 // Lifecycle of a plan-mode assistant message. 'pending' shows the approve/revise
 // bar; 'approved' shows a badge after the user approved (execution follows);

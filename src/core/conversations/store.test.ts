@@ -131,6 +131,13 @@ describe('createConversationStore', () => {
     expect(await store.getLastMode()).toBe('act')
   })
 
+  it('bypass 永不持久化:getLastMode 白名单把 bypass 降级为 null', async () => {
+    await store.setLastMode('bypass')
+    expect(await store.getLastMode()).toBeNull()
+    await store.setLastMode('plan')
+    expect(await store.getLastMode()).toBe('plan')
+  })
+
   it('coerces an invalid persisted mode to null', async () => {
     // plant a bad mode value directly via setLastWorkspace sibling fields
     await store.setLastMode('plan')

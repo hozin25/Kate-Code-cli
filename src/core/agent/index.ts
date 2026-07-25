@@ -330,7 +330,10 @@ export async function runAgent({
   // (LangGraph state is stream-local, not reused across attempts).
   const executeOnce = async (): Promise<void> => {
     const llm = injectedLlm ?? createLlm(modelId)
-    const confirmFn = confirm ?? (async () => true)
+    // bypass short-circuits every confirmation at the agent layer, so neither
+    // the root ConfirmManager nor the pink dialog ever sees a request — and
+    // sub-agents inherit this too (subConfirm in delegate.ts derives from here).
+    const confirmFn = mode === 'bypass' ? (async () => true) : (confirm ?? (async () => true))
     const baseTools = getTools(
       workspace,
       onEvent,

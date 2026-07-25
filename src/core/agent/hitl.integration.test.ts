@@ -163,4 +163,32 @@ describe('runAgent — 危险操作人工确认 (集成)', () => {
     expect(businessEvents().some(e => e.type === 'interrupted')).toBe(true)
     expect(await exists(join(workspace, 'abort.txt'))).toBe(true)
   })
+
+  it('bypass 模式:confirm 在 agent 层短路,deny-all stub 不被调用,工具照常执行', async () => {
+    await writeFile(join(workspace, 'auto.txt'), 'x')
+    const confirmCalls: string[] = []
+    const llm = fakeModel()
+      .respondWithTools([{ name: 'delete_file', args: { path: 'auto.txt' } }])
+      .respond(new AIMessage('已删除'))
+
+    await runAgent({
+      message: '删 auto.txt',
+      workspace,
+      mode: 'bypass',
+      llm,
+      confirm: async () => {
+        confirmCalls.push('called')
+        return false
+      },
+      onEvent: e => events.push(e)
+    })
+
+    // bypass 让 agent 层用 async()=>true 替换 confirm,注入的 deny-all stub
+    // 根本不被调用,也没有 confirm-request 事件 —— 等同于工具直接放行。
+    expect(confirmCalls).toEqual([])
+    expect(events.some(e => e.type === 'confirm-request')).toBe(false)
+    // 危险操作真的执行了:文件被删。
+    expect(await exists(join(workspace, 'auto.txt'))).toBe(false)
+    expect(firstEvent('tool-end')?.output).toMatch(/Moved .* to trash/)
+  })
 })

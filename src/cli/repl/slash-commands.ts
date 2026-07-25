@@ -130,6 +130,12 @@ const COMMANDS: SlashCommand[] = [
       const currentLabel = `${sctx.ctx.mode} 模式`
       let mode: 'plan' | 'act' | undefined
       if (args.length > 0) {
+        if (args[0] === 'bypass') {
+          printStderrLine(
+            c.err('bypass 模式只能通过 kate --bypass-permissions 启动时开启，运行中不可切换。')
+          )
+          return { kind: 'handled' }
+        }
         mode = args[0] as 'plan' | 'act'
         if (mode !== 'plan' && mode !== 'act') {
           printStderrLine(c.err('用法: /mode plan|act（或直接 /mode 选择）'))

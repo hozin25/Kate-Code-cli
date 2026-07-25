@@ -35,7 +35,10 @@ function termWidth(): number {
 function buildPrompt(ctx: SessionContext): string {
   const w = termWidth()
   const top = `${TOP_L}${H.repeat(w - 2)}${TOP_R}`
-  const header = `  ${picocolors.bold(c.accent(`${ctx.modelId} · ${ctx.mode}`))}`
+  // mode goes red in bypass so the no-confirm state is visible on every prompt,
+  // not just the startup banner.
+  const modeText = ctx.mode === 'bypass' ? c.err(ctx.mode) : c.accent(ctx.mode)
+  const header = `  ${picocolors.bold(`${c.accent(ctx.modelId)} · ${modeText}`)}`
   return `${header}\n${c.dim(top)}\n${c.dim(V)} ❯ `
 }
 

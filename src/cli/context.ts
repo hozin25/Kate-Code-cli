@@ -136,7 +136,10 @@ export async function createContext(opts: SessionOptions): Promise<SessionContex
 
   await conversationStore.setLastWorkspace(opts.workspace)
   await conversationStore.setLastModel(ctx.modelId)
-  await conversationStore.setLastMode(ctx.mode)
+  // bypass is a per-launch overlay (entered only via --bypass-permissions) and
+  // must NOT be remembered — otherwise the next plain `kate` would resume in a
+  // no-confirm state. Only persist the durable plan/act choice.
+  if (ctx.mode !== 'bypass') await conversationStore.setLastMode(ctx.mode)
   return ctx
 }
 
