@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { AgentEvent } from '@shared/types'
+import type { AgentEvent } from '../shared/types'
 
 // `origin` is set when a confirm request comes from a delegated sub-agent, so
 // the dialog can name the role asking. Undefined = the root agent.

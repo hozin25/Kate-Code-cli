@@ -6,7 +6,7 @@ import { AIMessage } from '@langchain/core/messages'
 import { fakeModel } from '@langchain/core/testing'
 import { runAgent } from './index'
 import { ConfirmManager } from './confirm'
-import type { AgentEvent } from '@shared/types'
+import type { AgentEvent } from '../shared/types'
 
 // 这一层集成测试夹在 confirm.test.ts(纯 ConfirmManager 单元)和手工 UI 测试
 // 之间:用 fakeModel 驱动真实的 runAgent ReAct 循环,验证 confirm gate 真的

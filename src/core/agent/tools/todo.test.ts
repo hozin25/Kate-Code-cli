@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import type { AgentEvent } from '@shared/types'
+import type { AgentEvent } from '../../shared/types'
 import { makeTodoWrite } from './todo'
 
 describe('todo_write', () => {

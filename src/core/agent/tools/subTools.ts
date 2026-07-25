@@ -13,7 +13,7 @@ import { makeWebFetch, makeWebSearch } from './web'
 import { makeTodoWrite } from './todo'
 import { makeRunShellCommand } from './shell'
 import type { ConfirmFn } from '../confirm'
-import type { AgentEvent } from '@shared/types'
+import type { AgentEvent } from '../../shared/types'
 
 export interface SubToolContext {
   workspace: string

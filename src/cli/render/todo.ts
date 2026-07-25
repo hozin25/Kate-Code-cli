@@ -1,4 +1,4 @@
-import type { TodoItem } from '@shared/types'
+import type { TodoItem } from '../../core/shared/types'
 import { c, sym } from './colors'
 import { writeStderr } from '../util/out'
 

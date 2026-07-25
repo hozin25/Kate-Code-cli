@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { AgentRole } from '@shared/types'
+import type { AgentRole } from '../../shared/types'
 import { DEFAULT_ROLES, DEFAULT_ROLE_IDS } from './defaults'
 
 interface RoleConfigFile {

@@ -15,7 +15,7 @@ import { makeRunShellCommand } from './shell'
 import { makeListSkills, makeReadSkill } from './skills'
 import { makeSaveMemory } from './memory'
 import type { ConfirmFn } from '../confirm'
-import type { AgentEvent, SkillConfig } from '@shared/types'
+import type { AgentEvent, SkillConfig } from '../../shared/types'
 import type { MemoryStore } from '../memory'
 
 export function getTools(

@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { AIMessage } from '@langchain/core/messages'
 import { fakeModel, type FakeBuiltModel } from '@langchain/core/testing'
 import { runAgent } from './index'
-import type { AgentEvent } from '@shared/types'
+import type { AgentEvent } from '../shared/types'
 
 let workspace: string
 let events: AgentEvent[]

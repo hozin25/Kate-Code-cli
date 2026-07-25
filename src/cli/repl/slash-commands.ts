@@ -17,7 +17,7 @@ export interface SlashResult {
 
 export interface SlashContext {
   ctx: SessionContext
-  lastFailedTurn: { text: string; attachments?: import('@shared/types').FileAttachment[] } | null
+  lastFailedTurn: { text: string; attachments?: import('../../core/shared/types').FileAttachment[] } | null
 }
 
 export type SlashHandler = (

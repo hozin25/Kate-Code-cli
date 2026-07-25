@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { AgentMode, Conversation, ConversationMeta } from '@shared/types'
+import type { AgentMode, Conversation, ConversationMeta } from '../shared/types'
 
 const INDEX_FILE = 'index.json'
 const CONFIG_FILE = 'config.json'

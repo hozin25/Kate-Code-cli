@@ -1,4 +1,4 @@
-import type { AgentEvent } from '@shared/types'
+import type { AgentEvent } from '../../core/shared/types'
 import type { SessionContext } from '../context'
 import { reduceChatEvent, type ChatReducerState } from './history-reducer'
 import { c, sym } from './colors'

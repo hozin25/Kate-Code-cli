@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createConversationStore } from './store'
-import type { Conversation } from '@shared/types'
+import type { Conversation } from '../shared/types'
 
 let dir: string
 let store: ReturnType<typeof createConversationStore>

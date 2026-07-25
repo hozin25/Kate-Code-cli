@@ -1,6 +1,6 @@
 import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
-import type { AgentEvent } from '@shared/types'
+import type { AgentEvent } from '../../shared/types'
 
 export const makeTodoWrite = (emit: (event: AgentEvent) => void) =>
   tool(

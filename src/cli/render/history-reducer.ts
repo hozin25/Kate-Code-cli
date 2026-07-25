@@ -1,4 +1,4 @@
-import type { AgentEvent, ChatMessage, TodoItem } from '@shared/types'
+import type { AgentEvent, ChatMessage, TodoItem } from '../../core/shared/types'
 
 // Ported verbatim from the desktop app's src/renderer/src/stores/chatReducer.ts.
 // It is a pure function (no React/Zustand dependency) that reduces the 14

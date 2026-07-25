@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { SkillConfig } from '@shared/types'
+import type { SkillConfig } from '../../shared/types'
 
 interface SkillConfigFile {
   skills: SkillConfig[]

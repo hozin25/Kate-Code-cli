@@ -1,4 +1,4 @@
-import type { AgentMode } from '@shared/types'
+import type { AgentMode } from '../shared/types'
 
 const today = new Date().toISOString().split('T')[0]
 

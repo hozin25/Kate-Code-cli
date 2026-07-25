@@ -15,7 +15,7 @@ import type { StructuredTool } from '@langchain/core/tools'
 import { createLlm } from '../llm'
 import { buildSubTools } from './subTools'
 import type { ConfirmFn } from '../confirm'
-import type { AgentEvent, AgentRole } from '@shared/types'
+import type { AgentEvent, AgentRole } from '../../shared/types'
 
 const SUB_RECURSION_LIMIT = 40
 const MAX_SUMMARY_CHARS = 4000

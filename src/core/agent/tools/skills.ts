@@ -1,7 +1,7 @@
 import { tool } from '@langchain/core/tools'
 import { z } from 'zod'
 import { readFile } from 'node:fs/promises'
-import type { SkillConfig } from '@shared/types'
+import type { SkillConfig } from '../../shared/types'
 
 // read_skill bypasses the workspace sandbox by design: skill .md files live at
 // user-curated absolute paths (registered in Settings), not agent-supplied ones.

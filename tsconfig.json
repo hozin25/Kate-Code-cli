@@ -13,10 +13,7 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "noEmit": true,
-    "paths": {
-      "@shared/*": ["./src/core/shared/*"]
-    }
+    "noEmit": true
   },
   "include": ["src/**/*.ts", "bin/**/*.ts"]
 }

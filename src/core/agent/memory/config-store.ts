@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { MemoryEntry } from '@shared/types'
+import type { MemoryEntry } from '../../shared/types'
 
 // Per-workspace cap. When exceeded the oldest entries are dropped so the
 // pre-loaded memory section stays bounded (it is injected into the system

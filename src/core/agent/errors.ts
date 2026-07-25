@@ -1,4 +1,4 @@
-import type { ErrorKind } from '@shared/types'
+import type { ErrorKind } from '../shared/types'
 
 export interface ClassifiedError {
   kind: ErrorKind
