@@ -1,14 +1,8 @@
 import { createSkillConfigStore, type SkillConfigStore } from './config-store'
 
-// Module-level lazy singleton, mirroring roles/index.ts. The Electron app's
-// userDataDir is constant for the process lifetime, so the first call wins.
-let instance: SkillConfigStore | null = null
-
+// Stateless factory (not singleton): project-level .kate needs its own instance.
 export function getSkillStore(userDataDir: string): SkillConfigStore {
-  if (!instance) {
-    instance = createSkillConfigStore(userDataDir)
-  }
-  return instance
+  return createSkillConfigStore(userDataDir)
 }
 
 export type { SkillConfigStore }

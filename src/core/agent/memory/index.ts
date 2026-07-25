@@ -1,16 +1,9 @@
 import { createMemoryStore, type MemoryStore } from './config-store'
-import type { MemoryEntry } from '@shared/types'
+import type { MemoryEntry } from '../../shared/types'
 
-// Module-level lazy singleton, mirroring skills/index.ts and roles/index.ts.
-// The Electron app's userDataDir is constant for the process lifetime, so the
-// first call wins.
-let instance: MemoryStore | null = null
-
+// Stateless factory (not singleton): project-level .kate needs its own instance.
 export function getMemoryStore(userDataDir: string): MemoryStore {
-  if (!instance) {
-    instance = createMemoryStore(userDataDir)
-  }
-  return instance
+  return createMemoryStore(userDataDir)
 }
 
 // Format a workspace's memory entries into a section appended to the system

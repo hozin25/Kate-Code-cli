@@ -11,6 +11,7 @@ import { createReactAgent } from '@langchain/langgraph/prebuilt'
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models'
 import type { StructuredTool } from '@langchain/core/tools'
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { createLlm, getApiKeyForModel } from './llm'
 import { classifyError, backoffMs, sleep } from './errors'
 import { getTools } from './tools'
@@ -18,8 +19,8 @@ import { makeDelegate } from './tools/delegate'
 import { getSystemPrompt } from './prompts'
 import { formatMemoryForPrompt, type MemoryStore } from './memory'
 import type { ConfirmFn } from './confirm'
-import { estimateTokens, MODEL_MAX_CONTEXT, DEFAULT_MAX_CONTEXT } from '@shared/tokens'
-import type { AgentEvent, AgentMode, AgentRole, ChatMessage, FileAttachment, SkillConfig } from '@shared/types'
+import { estimateTokens, MODEL_MAX_CONTEXT, DEFAULT_MAX_CONTEXT } from '../shared/tokens'
+import type { AgentEvent, AgentMode, AgentRole, ChatMessage, FileAttachment, SkillConfig } from '../shared/types'
 
 export interface AgentRunOptions {
   message: string
@@ -89,6 +90,20 @@ function debugMsgShape(msg: BaseMessage): Record<string, unknown> {
     reasoningLen: typeof rk === 'string' ? rk.length : typeof rk,
     akKeys: Object.keys(ak),
     responseMetaKeys: Object.keys(msg.response_metadata ?? {})
+  }
+}
+
+// Workspace-level project instructions (KATE.md at the workspace root), the
+// local analogue of CLAUDE.md. Loaded into the system prompt every run so it
+// counts against the token budget alongside memory.
+async function readProjectContext(workspace: string): Promise<string> {
+  try {
+    const raw = await readFile(join(workspace, 'KATE.md'), 'utf8')
+    const body = raw.trim()
+    if (body.length === 0) return ''
+    return `<Project context (KATE.md)>\n${body}\n</Project context>`
+  } catch {
+    return ''
   }
 }
 
@@ -283,17 +298,22 @@ export async function runAgent({
   // recall them. The memory section counts against the token budget (via
   // sysTokens), so growth naturally shrinks historyBudget below.
   const baseSystemPrompt = getSystemPrompt(mode)
-  let memoryTokens = 0
+  let extraTokens = 0
   let systemPrompt = baseSystemPrompt
+  const kateSection = await readProjectContext(workspace)
+  if (kateSection.length > 0) {
+    systemPrompt = `${systemPrompt}\n\n${kateSection}`
+    extraTokens += estimateTokens(kateSection)
+  }
   if (memoryStore) {
     const entries = await memoryStore.list(workspace)
     const memSection = formatMemoryForPrompt(entries)
     if (memSection.length > 0) {
-      systemPrompt = `${baseSystemPrompt}\n\n${memSection}`
-      memoryTokens = estimateTokens(memSection)
+      systemPrompt = `${systemPrompt}\n\n${memSection}`
+      extraTokens += estimateTokens(memSection)
     }
   }
-  const sysTokens = estimateTokens(baseSystemPrompt) + memoryTokens
+  const sysTokens = estimateTokens(baseSystemPrompt) + extraTokens
   const newUserTokens = estimateTokens(userMessage)
   const historyBudget = contextMax - sysTokens - newUserTokens
 

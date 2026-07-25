@@ -2,8 +2,7 @@ import type { Command } from 'commander'
 import { resolve } from 'node:path'
 import { isAbsolute } from 'node:path'
 import { existsSync } from 'node:fs'
-import { resolveConfigDir } from '../paths'
-import { createStores } from './stores'
+import { createStoresFromCli } from './stores'
 import { c } from '../render/colors'
 import { printStderrLine } from '../util/out'
 
@@ -13,7 +12,7 @@ export function attachSkillsCommands(program: Command): void {
   skills
     .command('list')
     .action(async () => {
-      const list = await createStores(resolveConfigDir()).skillStore.list()
+      const list = await createStoresFromCli(program).skillStore.list()
       if (list.length === 0) {
         printStderrLine(c.dim('未配置技能。'))
         return
@@ -32,7 +31,7 @@ export function attachSkillsCommands(program: Command): void {
     .action(async (name: string, filePath: string, opts: { desc?: string; disabled?: boolean }) => {
       const abs = isAbsolute(filePath) ? filePath : resolve(process.cwd(), filePath)
       if (!existsSync(abs)) return printStderrLine(c.err(`文件不存在: ${abs}`))
-      const entry = await createStores(resolveConfigDir()).skillStore.add({
+      const entry = await createStoresFromCli(program).skillStore.add({
         name,
         description: opts.desc ?? '',
         filePath: abs,
@@ -42,7 +41,7 @@ export function attachSkillsCommands(program: Command): void {
     })
 
   async function findByNameOrId(key: string) {
-    const list = await createStores(resolveConfigDir()).skillStore.list()
+    const list = await createStoresFromCli(program).skillStore.list()
     return list.find(s => s.id === key || s.name === key)
   }
 
@@ -51,7 +50,7 @@ export function attachSkillsCommands(program: Command): void {
     .action(async (key: string) => {
       const s = await findByNameOrId(key)
       if (!s) return printStderrLine(c.err(`未找到: ${key}`))
-      await createStores(resolveConfigDir()).skillStore.update({ ...s, enabled: true })
+      await createStoresFromCli(program).skillStore.update({ ...s, enabled: true })
       printStderrLine(c.ok(`已启用: ${s.name}`))
     })
 
@@ -60,7 +59,7 @@ export function attachSkillsCommands(program: Command): void {
     .action(async (key: string) => {
       const s = await findByNameOrId(key)
       if (!s) return printStderrLine(c.err(`未找到: ${key}`))
-      await createStores(resolveConfigDir()).skillStore.update({ ...s, enabled: false })
+      await createStoresFromCli(program).skillStore.update({ ...s, enabled: false })
       printStderrLine(c.ok(`已禁用: ${s.name}`))
     })
 
@@ -69,7 +68,7 @@ export function attachSkillsCommands(program: Command): void {
     .action(async (key: string) => {
       const s = await findByNameOrId(key)
       if (!s) return printStderrLine(c.err(`未找到: ${key}`))
-      await createStores(resolveConfigDir()).skillStore.remove(s.id)
+      await createStoresFromCli(program).skillStore.remove(s.id)
       printStderrLine(c.ok(`已删除: ${s.name}`))
     })
 }

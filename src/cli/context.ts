@@ -5,13 +5,19 @@ import type {
   Conversation,
   FileAttachment,
   TodoItem
-} from '@shared/types'
+} from '../core/shared/types'
 import { createConversationStore, type ConversationStore } from '../core/conversations/store'
 import { getMcpManager } from '../core/mcp/manager'
 import { createMcpConfigStore, type McpConfigStore } from '../core/mcp/config-store'
 import { getMemoryStore, type MemoryStore } from '../core/agent/memory'
 import { getRoleStore, type RoleConfigStore } from '../core/agent/roles'
 import { getSkillStore, type SkillConfigStore } from '../core/agent/skills'
+import {
+  createLayeredSkillStore,
+  createLayeredRoleStore,
+  createLayeredMcpStore
+} from './config/layered'
+import { resolveProjectDir } from './paths'
 import { DEFAULT_MODEL_ID, listModels } from '../core/agent/llm'
 import type { ConfirmManager } from '../core/agent/confirm'
 
@@ -30,6 +36,7 @@ export interface SessionOptions {
 // resolve stores from here, so they always agree.
 export interface SessionContext {
   readonly configDir: string
+  readonly projectDir: string
   workspace: string
   modelId: string
   mode: AgentMode
@@ -57,11 +64,17 @@ export interface SessionContext {
 }
 
 export async function createContext(opts: SessionOptions): Promise<SessionContext> {
+  const projectDir = resolveProjectDir(opts.workspace)
   const conversationStore = createConversationStore(opts.configDir)
-  const mcpConfigStore = createMcpConfigStore(opts.configDir)
   const memoryStore = getMemoryStore(opts.configDir)
-  const roleStore = getRoleStore(opts.configDir)
-  const skillStore = getSkillStore(opts.configDir)
+  // Project layer points at <workspace>/.kate (created lazily on first write);
+  // layered stores merge project over global for reads and write to project.
+  const roleStore = createLayeredRoleStore(getRoleStore(opts.configDir), getRoleStore(projectDir))
+  const skillStore = createLayeredSkillStore(getSkillStore(opts.configDir), getSkillStore(projectDir))
+  const mcpConfigStore = createLayeredMcpStore(
+    createMcpConfigStore(opts.configDir),
+    createMcpConfigStore(projectDir)
+  )
 
   if (!opts.noMcp) {
     const configs = await mcpConfigStore.list()
@@ -81,6 +94,7 @@ export async function createContext(opts: SessionOptions): Promise<SessionContex
 
   const ctx: SessionContext = {
     configDir: opts.configDir,
+    projectDir,
     workspace: opts.workspace,
     modelId,
     mode,

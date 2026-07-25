@@ -1,7 +1,7 @@
 import type { Command } from 'commander'
 import { resolveConfigDir } from '../paths'
 import { loadEnv } from '../env'
-import { createStores } from './stores'
+import { createStoresFromCli } from './stores'
 import { getMcpManager } from '../../core/mcp/manager'
 import { c } from '../render/colors'
 import { printStderrLine } from '../util/out'
@@ -20,10 +20,10 @@ function parseEnv(value: string | undefined): Record<string, string> {
   return out
 }
 
-async function ensureManagerInitialized(): Promise<void> {
+async function ensureManagerInitialized(program: Command): Promise<void> {
   const configDir = resolveConfigDir()
   loadEnv({ configDir })
-  const stores = createStores(configDir)
+  const stores = createStoresFromCli(program)
   const configs = await stores.mcpConfigStore.list()
   await getMcpManager().initialize(configs)
 }
@@ -35,7 +35,7 @@ export function attachMcpCommands(program: Command): void {
     .command('list')
     .description('列出已配置的 MCP 服务器（配置，非连接状态）')
     .action(async () => {
-      const stores = createStores(resolveConfigDir())
+      const stores = createStoresFromCli(program)
       const configs = await stores.mcpConfigStore.list()
       if (configs.length === 0) {
         printStderrLine(c.dim('未配置 MCP 服务器。'))
@@ -54,7 +54,7 @@ export function attachMcpCommands(program: Command): void {
     .option('--env <K=V,K=V>', '环境变量')
     .option('--disabled', '添加但默认禁用')
     .action(async (name: string, command: string, opts: { args?: string; env?: string; disabled?: boolean }) => {
-      const stores = createStores(resolveConfigDir())
+      const stores = createStoresFromCli(program)
       const entry = await stores.mcpConfigStore.add({
         name,
         command,
@@ -65,7 +65,7 @@ export function attachMcpCommands(program: Command): void {
       printStderrLine(c.ok(`已添加: ${entry.name} (${entry.id})`))
     })
 
-  async function findByNameOrId(stores: ReturnType<typeof createStores>, key: string) {
+  async function findByNameOrId(stores: ReturnType<typeof createStoresFromCli>, key: string) {
     const configs = await stores.mcpConfigStore.list()
     return configs.find(c0 => c0.id === key || c0.name === key)
   }
@@ -73,7 +73,7 @@ export function attachMcpCommands(program: Command): void {
   mcp
     .command('enable <id|name>')
     .action(async (key: string) => {
-      const stores = createStores(resolveConfigDir())
+      const stores = createStoresFromCli(program)
       const cfg = await findByNameOrId(stores, key)
       if (!cfg) return printStderrLine(c.err(`未找到: ${key}`))
       await stores.mcpConfigStore.update({ ...cfg, enabled: true })
@@ -83,7 +83,7 @@ export function attachMcpCommands(program: Command): void {
   mcp
     .command('disable <id|name>')
     .action(async (key: string) => {
-      const stores = createStores(resolveConfigDir())
+      const stores = createStoresFromCli(program)
       const cfg = await findByNameOrId(stores, key)
       if (!cfg) return printStderrLine(c.err(`未找到: ${key}`))
       await stores.mcpConfigStore.update({ ...cfg, enabled: false })
@@ -93,7 +93,7 @@ export function attachMcpCommands(program: Command): void {
   mcp
     .command('remove <id|name>')
     .action(async (key: string) => {
-      const stores = createStores(resolveConfigDir())
+      const stores = createStoresFromCli(program)
       const cfg = await findByNameOrId(stores, key)
       if (!cfg) return printStderrLine(c.err(`未找到: ${key}`))
       await stores.mcpConfigStore.delete(cfg.id)
@@ -104,7 +104,7 @@ export function attachMcpCommands(program: Command): void {
     .command('status')
     .description('连接所有已启用服务器并显示实时状态')
     .action(async () => {
-      await ensureManagerInitialized()
+      await ensureManagerInitialized(program)
       const statuses = getMcpManager().getStatus()
       if (statuses.length === 0) {
         printStderrLine(c.dim('没有已启用的服务器。'))
@@ -122,7 +122,7 @@ export function attachMcpCommands(program: Command): void {
     .command('tools')
     .description('列出当前已连接服务器暴露的工具')
     .action(async () => {
-      await ensureManagerInitialized()
+      await ensureManagerInitialized(program)
       const tools = getMcpManager().getTools()
       if (tools.length === 0) {
         printStderrLine(c.dim('没有可用工具（检查服务器是否已连接）。'))

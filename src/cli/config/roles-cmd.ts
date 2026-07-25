@@ -1,6 +1,5 @@
 import type { Command } from 'commander'
-import { resolveConfigDir } from '../paths'
-import { createStores } from './stores'
+import { createStoresFromCli } from './stores'
 import { c } from '../render/colors'
 import { printStderrLine } from '../util/out'
 
@@ -10,7 +9,7 @@ export function attachRolesCommands(program: Command): void {
   roles
     .command('list')
     .action(async () => {
-      const list = await createStores(resolveConfigDir()).roleStore.list()
+      const list = await createStoresFromCli(program).roleStore.list()
       for (const r of list) {
         const tag = r.builtin ? c.dim('[内置]') : c.accent('[自定义]')
         printStderrLine(`  ${tag} ${c.tool(r.id.padEnd(14))} ${r.name}`)
@@ -21,7 +20,7 @@ export function attachRolesCommands(program: Command): void {
   roles
     .command('show <id>')
     .action(async (id: string) => {
-      const list = await createStores(resolveConfigDir()).roleStore.list()
+      const list = await createStoresFromCli(program).roleStore.list()
       const r = list.find(x => x.id === id)
       if (!r) return printStderrLine(c.err(`未找到角色: ${id}`))
       printStderrLine(`${c.tool(r.name)} (${r.id}) ${r.builtin ? c.dim('[内置]') : ''}`)
@@ -34,7 +33,7 @@ export function attachRolesCommands(program: Command): void {
   roles
     .command('remove <id>')
     .action(async (id: string) => {
-      const res = await createStores(resolveConfigDir()).roleStore.remove(id)
+      const res = await createStoresFromCli(program).roleStore.remove(id)
       if (!res.ok) return printStderrLine(c.err(`无法删除（内置角色或不存在）: ${id}`))
       printStderrLine(c.ok(`已删除角色: ${id}`))
     })
@@ -43,7 +42,7 @@ export function attachRolesCommands(program: Command): void {
     .command('reset')
     .description('重置内置角色为默认值')
     .action(async () => {
-      await createStores(resolveConfigDir()).roleStore.resetBuiltin()
+      await createStoresFromCli(program).roleStore.resetBuiltin()
       printStderrLine(c.ok('已重置内置角色。'))
     })
 }

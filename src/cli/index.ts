@@ -36,6 +36,7 @@ export async function main(argv: string[]): Promise<void> {
     .option('-a, --attach <path...>', 'files to attach to the first message')
     .option('--env <path>', 'path to .env (default: cwd/.env or ~/.kate/.env)')
     .option('--no-mcp', 'skip MCP server initialization')
+    .option('-L, --local', '子命令作用于项目级 .kate（workspace 本地，需置于子命令前）')
     .action(async (opts: ReplOptions) => {
       await runRepl(opts)
     })

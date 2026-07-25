@@ -1,7 +1,6 @@
-import type { ChatMessage, FileAttachment } from '@shared/types'
+import type { ChatMessage, FileAttachment } from '../core/shared/types'
 import { runAgent } from '../core/agent'
 import { ConfirmManager } from '../core/agent/confirm'
-import { getMemoryStore } from '../core/agent/memory'
 import { createRenderer } from './render/renderer'
 import { resetStreamFlag } from './render/stream'
 import { snapshotConversation, type SessionContext } from './context'
@@ -51,7 +50,7 @@ export async function runTurn(ctx: SessionContext, input: TurnInput): Promise<vo
       ctx.roleStore.list(),
       ctx.skillStore.list()
     ])
-    const memoryStore = getMemoryStore(ctx.configDir)
+    const memoryStore = ctx.memoryStore
 
     await runAgent({
       message: input.text,

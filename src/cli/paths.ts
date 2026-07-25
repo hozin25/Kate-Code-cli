@@ -11,3 +11,8 @@ export function resolveConfigDir(override?: string): string {
   if (fromEnv && fromEnv.trim().length > 0) return fromEnv.trim()
   return join(homedir(), '.kate')
 }
+
+// Project-level config dir: <workspace>/.kate. Created lazily on first write.
+export function resolveProjectDir(workspace: string): string {
+  return join(workspace, '.kate')
+}
